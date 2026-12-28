@@ -39,7 +39,7 @@ ol{margin:0;padding-left:24px;text-align:left;overflow-wrap:anywhere}li{padding:
 #other[aria-pressed=true]{border-style:solid;background:var(--card);box-shadow:0 0 0 1px var(--gold)}
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 </head><body><main>
-<h1>Where To?</h1><p>Enter your name, choose the <strong>one</strong> you prefer, then submit.</p>
+<h1>Where To?</h1><p>Enter your name, choose the <strong>one</strong> you prefer, then submit. To change your pick, enter your name again and submit a new one.</p>
 <div class="dd"><input id="name" maxlength="40" placeholder="Search or type your name" autocomplete="off" role="combobox" aria-controls="opts" aria-expanded="false"><ul id="opts" role="listbox" hidden></ul></div>
 <div class="grid" id="grid"></div>
 <div class="alt"><button type="button" id="other" aria-pressed="false">Not in the choices? Suggest one</button><input id="sug" maxlength="60" placeholder="Type your suggestion" aria-label="Your suggestion" hidden></div>
@@ -68,17 +68,17 @@ function check(){$('go').disabled=!(db&&pick&&!busy&&!voted&&$('name').value.tri
 function other(){pick='other';list.forEach(([x])=>$(x).setAttribute('aria-pressed','false'));$('other').setAttribute('aria-pressed','true');$('sug').hidden=false;check()}
 $('other').onclick=()=>{other();$('sug').focus()};$('sug').oninput=check;
 function sel(c){if(c.startsWith('other:')){$('sug').value=c.slice(6);other()}else $(c)?.click()}
-function row(x,text,c){const li=document.createElement('li');li.textContent=text;li.style.cursor='pointer';li.title='Change this choice';li.onclick=()=>{editing=key(x.name);$('name').value=x.name;voted=false;sel(c);check();$('msg').textContent='Editing '+x.name+': pick a new one, then submit.';$('name').scrollIntoView({behavior:'smooth',block:'center'})};return li}
+function row(x,text,c){const li=document.createElement('li');li.textContent=text;li.style.cursor='pointer';li.title='Change this choice';li.onclick=()=>{$('name').value=x.name;voted=false;sel(c);check();$('msg').textContent='Editing '+x.name+': pick a new one, then submit.';$('name').scrollIntoView({behavior:'smooth',block:'center'})};return li}
 const NAMES='Glenda,Janeth,Manolo,Amie,Hanna,Apple,Angela,Grace,Eg,Angie,Joyce,Joy,Normel,Robert,Merlin,Yssa,Siv,Jizzle,Cheska,Via,Diane,Shella,Faye,Joan,Jessica,Ude,Jonalyn,Gina,Jenny,Shanell'.split(',').sort();
-let taken=new Set(),editing='',at=-1;
+let taken=new Set(),at=-1;
 const key=n=>n.trim().replace(/\s+/g,' ').toLowerCase();
 function close(){$('opts').hidden=true;$('name').setAttribute('aria-expanded','false');at=-1}
 function choose(n){$('name').value=n;voted=false;$('msg').textContent='';close();check()}
 function open(){const q=key($('name').value);if(!q)return close();
-$('opts').replaceChildren(...NAMES.filter(n=>key(n).includes(q)).map(n=>{const li=document.createElement('li'),t=taken.has(key(n));li.role='option';li.textContent=t?n+' (already picked)':n;if(t)li.setAttribute('aria-disabled','true');li.onmousedown=e=>e.preventDefault();li.onclick=()=>{if(!t)choose(n)};return li}));
+$('opts').replaceChildren(...NAMES.filter(n=>key(n).includes(q)).map(n=>{const li=document.createElement('li'),t=taken.has(key(n));li.role='option';li.textContent=t?n+' (picked, tap to change)':n;li.onmousedown=e=>e.preventDefault();li.onclick=()=>choose(n);return li}));
 at=-1;$('opts').hidden=!$('opts').children.length;$('name').setAttribute('aria-expanded',String(!$('opts').hidden))}
 $('name').onblur=close;
-$('name').oninput=()=>{voted=false;editing='';$('msg').textContent='';open();check()};
+$('name').oninput=()=>{voted=false;$('msg').textContent='';open();check()};
 $('name').onkeydown=e=>{const l=[...$('opts').children];if(e.key==='Escape')return close();
 if(e.key==='Enter'&&at>=0){e.preventDefault();return l[at].click()}
 if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;e.preventDefault();if($('opts').hidden)return open();
@@ -93,8 +93,7 @@ function remember(n){mine=n;try{localStorage.setItem('voter',n)}catch(e){}$('nam
 $('go').onclick=async()=>{const name=$('name').value.trim().replace(/\s+/g,' ');busy=true;check();
 try{const ref=db.doc('votes/n_'+encodeURIComponent(name.toLowerCase()).replace(/[^a-z0-9]/g,'_'));
 const changed=(await ref.get()).exists;
-if(changed&&key(name)!==editing&&key(name)!==key(mine||'')){$('msg').textContent=name+' already has a pick. Use a different name, or tap the name in the summary to change it.';busy=false;check();return}
-await ref.set({name,choice:pick==='other'?'other:'+$('sug').value.trim():pick});editing='';remember(name);$('msg').textContent=changed?'Choice updated for '+name+'.':'Thank you, '+name+'! Your choice has been saved.'}
+await ref.set({name,choice:pick==='other'?'other:'+$('sug').value.trim():pick});remember(name);$('msg').textContent=changed?'Choice updated for '+name+'.':'Thank you, '+name+'! Your choice has been saved.'}
 catch(e){$('msg').textContent='Choice not saved: '+e.message}
 busy=false;check()};
 // PASTE YOUR SUPABASE DETAILS HERE
