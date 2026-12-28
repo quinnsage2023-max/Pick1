@@ -60,14 +60,14 @@ let taken=new Set(),editing='',at=-1;
 const key=n=>n.trim().replace(/\s+/g,' ').toLowerCase();
 function close(){$('opts').hidden=true;$('name').setAttribute('aria-expanded','false');at=-1}
 function choose(n){$('name').value=n;voted=false;$('msg').textContent='';close();check()}
-function open(all){const q=all?'':key($('name').value);
+function open(){const q=key($('name').value);if(!q)return close();
 $('opts').replaceChildren(...NAMES.filter(n=>key(n).includes(q)).map(n=>{const li=document.createElement('li'),t=taken.has(key(n));li.role='option';li.textContent=t?n+' (may pick na)':n;if(t)li.setAttribute('aria-disabled','true');li.onmousedown=e=>e.preventDefault();li.onclick=()=>{if(!t)choose(n)};return li}));
 at=-1;$('opts').hidden=!$('opts').children.length;$('name').setAttribute('aria-expanded',String(!$('opts').hidden))}
-$('name').onfocus=$('name').onclick=()=>open(true);$('name').onblur=close;
+$('name').onblur=close;
 $('name').oninput=()=>{voted=false;editing='';$('msg').textContent='';open();check()};
 $('name').onkeydown=e=>{const l=[...$('opts').children];if(e.key==='Escape')return close();
 if(e.key==='Enter'&&at>=0){e.preventDefault();return l[at].click()}
-if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;e.preventDefault();if($('opts').hidden)return open(true);
+if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;e.preventDefault();if($('opts').hidden)return open();
 at=(at+(e.key==='ArrowDown'?1:at<0?0:-1)+l.length)%l.length;l.forEach((x,i)=>x.classList.toggle('on',i===at));l[at].scrollIntoView({block:'nearest'})};
 function show(docs){const v=docs.map(d=>d.data());taken=new Set(v.map(x=>key(x.name)));const c=list.map(([k])=>v.filter(x=>x.choice===k));
 list.forEach(([k],i)=>{const e=$(k),n=c[i].length;e.querySelector('i').style.width=(v.length?n/v.length*100:0)+'%';e.querySelector('.n').textContent=n+(n===1?' pick':' picks');$('s-'+k).replaceChildren(...c[i].map(x=>{const li=document.createElement('li');li.textContent=x.name;li.style.cursor='pointer';li.title='Change this choice';li.onclick=()=>{editing=key(x.name);$('name').value=x.name;voted=false;$(x.choice).click();$('msg').textContent='Editing '+x.name+': pick a new one, then submit.';$('name').scrollIntoView({behavior:'smooth',block:'center'})};return li}))});
@@ -83,8 +83,8 @@ await ref.set({name,choice:pick});editing='';remember(name);$('msg').textContent
 catch(e){$('msg').textContent='Choice not saved. Check your internet connection.'}
 busy=false;check()};
 // PASTE YOUR SUPABASE DETAILS HERE
-const SUPABASE_URL='PASTE_PROJECT_URL';
-const SUPABASE_KEY='PASTE_ANON_KEY';
+const SUPABASE_URL='https://eixaphbodvzpskejoags.supabase.co';
+const SUPABASE_KEY='sb_publishable_ehBJMjmuKr_rAiXAfTdudQ_ECn-DnFP';
 (async()=>{
 if(SUPABASE_URL.startsWith('PASTE')||!window.supabase){$('msg').textContent='Database not connected yet. Add your Supabase URL and key in this file.';return}
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);let paint;
