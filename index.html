@@ -28,10 +28,13 @@ input:focus{border-bottom-width:2px}
 h2{font:700 2rem 'Cormorant Garamond',serif;margin:40px 0 16px}h3{font:600 1.4rem 'Cormorant Garamond',serif;color:var(--gold);margin:0 0 8px;border-bottom:1px solid var(--line);padding-bottom:8px}
 .sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}.sum>div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
 ol{margin:0;padding-left:24px;text-align:left;overflow-wrap:anywhere}li{padding:4px 0}ol:empty::after{content:"No choices yet";color:var(--mut);margin-left:-24px;display:block;text-align:center}
+.dd{position:relative;max-width:380px;margin:auto}
+#opts{position:absolute;z-index:5;left:0;right:0;max-height:260px;overflow:auto;margin:4px 0 0;padding:6px;list-style:none;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 34px #0003}
+#opts li{padding:11px;cursor:pointer;border-radius:8px}#opts li:hover,#opts li.on{background:var(--line)}#opts li[aria-disabled=true]{opacity:.45;cursor:default}
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 </head><body><main>
 <h1>Where To?</h1><p>Enter your name, choose the <strong>one</strong> you prefer, then submit.</p>
-<input id="name" maxlength="40" placeholder="Your name">
+<div class="dd"><input id="name" maxlength="40" placeholder="Search or type your name" autocomplete="off" role="combobox" aria-controls="opts" aria-expanded="false"><ul id="opts" role="listbox" hidden></ul></div>
 <div class="grid" id="grid"></div>
 <button id="go" disabled>Submit Choice</button>
 <p id="msg" role="status">Connecting…</p><p id="lead"></p>
@@ -52,9 +55,22 @@ for(const [k,n] of list){const b=document.createElement('button');b.className='c
 b.innerHTML=`<svg viewBox="60 -45 180 225" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${n}">${art[k]}</svg><div><b>${n}</b><div class="bar"><i></i></div><span class="n">0 picks</span></div>`;
 b.onclick=()=>{if(voted)return;pick=k;list.forEach(([x])=>$(x).setAttribute('aria-pressed',x===k));check()};$('grid').append(b)}
 function check(){$('go').disabled=!(db&&pick&&!busy&&!voted&&$('name').value.trim())}
-$('name').oninput=()=>{voted=false;$('msg').textContent='';check()};
-function show(docs){const v=docs.map(d=>d.data()),c=list.map(([k])=>v.filter(x=>x.choice===k));
-list.forEach(([k],i)=>{const e=$(k),n=c[i].length;e.querySelector('i').style.width=(v.length?n/v.length*100:0)+'%';e.querySelector('.n').textContent=n+(n===1?' pick':' picks');$('s-'+k).replaceChildren(...c[i].map(x=>{const li=document.createElement('li');li.textContent=x.name;li.style.cursor='pointer';li.title='Change this choice';li.onclick=()=>{$('name').value=x.name;voted=false;$(x.choice).click();$('msg').textContent='Editing '+x.name+': pick a new one, then submit.';$('name').scrollIntoView({behavior:'smooth',block:'center'})};return li}))});
+const NAMES='Glenda,Janeth,Manolo,Amie,Hanna,Apple,Angela,Grace,Eg,Angie,Joyce,Joy,Normel,Robert,Merlin,Yssa,Siv,Jizzle,Cheska,Via,Diane,Shella,Faye,Joan,Jessica,Ude,Jonalyn,Gina,Jenny,Shanell'.split(',').sort();
+let taken=new Set(),editing='',at=-1;
+const key=n=>n.trim().replace(/\s+/g,' ').toLowerCase();
+function close(){$('opts').hidden=true;$('name').setAttribute('aria-expanded','false');at=-1}
+function choose(n){$('name').value=n;voted=false;$('msg').textContent='';close();check()}
+function open(all){const q=all?'':key($('name').value);
+$('opts').replaceChildren(...NAMES.filter(n=>key(n).includes(q)).map(n=>{const li=document.createElement('li'),t=taken.has(key(n));li.role='option';li.textContent=t?n+' (may pick na)':n;if(t)li.setAttribute('aria-disabled','true');li.onmousedown=e=>e.preventDefault();li.onclick=()=>{if(!t)choose(n)};return li}));
+at=-1;$('opts').hidden=!$('opts').children.length;$('name').setAttribute('aria-expanded',String(!$('opts').hidden))}
+$('name').onfocus=$('name').onclick=()=>open(true);$('name').onblur=close;
+$('name').oninput=()=>{voted=false;editing='';$('msg').textContent='';open();check()};
+$('name').onkeydown=e=>{const l=[...$('opts').children];if(e.key==='Escape')return close();
+if(e.key==='Enter'&&at>=0){e.preventDefault();return l[at].click()}
+if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;e.preventDefault();if($('opts').hidden)return open(true);
+at=(at+(e.key==='ArrowDown'?1:at<0?0:-1)+l.length)%l.length;l.forEach((x,i)=>x.classList.toggle('on',i===at));l[at].scrollIntoView({block:'nearest'})};
+function show(docs){const v=docs.map(d=>d.data());taken=new Set(v.map(x=>key(x.name)));const c=list.map(([k])=>v.filter(x=>x.choice===k));
+list.forEach(([k],i)=>{const e=$(k),n=c[i].length;e.querySelector('i').style.width=(v.length?n/v.length*100:0)+'%';e.querySelector('.n').textContent=n+(n===1?' pick':' picks');$('s-'+k).replaceChildren(...c[i].map(x=>{const li=document.createElement('li');li.textContent=x.name;li.style.cursor='pointer';li.title='Change this choice';li.onclick=()=>{editing=key(x.name);$('name').value=x.name;voted=false;$(x.choice).click();$('msg').textContent='Editing '+x.name+': pick a new one, then submit.';$('name').scrollIntoView({behavior:'smooth',block:'center'})};return li}))});
 const max=Math.max(...c.map(a=>a.length)),top=list.filter((_,i)=>c[i].length===max).map(x=>x[1]);
 $('lead').textContent=max?(top.length>1?'Tie: ':'Most preferred: ')+top.join(' and '):'No choices yet.'}
 let mine;try{mine=localStorage.getItem('voter')}catch(e){}
@@ -62,7 +78,8 @@ function remember(n){mine=n;try{localStorage.setItem('voter',n)}catch(e){}$('nam
 $('go').onclick=async()=>{const name=$('name').value.trim().replace(/\s+/g,' ');busy=true;check();
 try{const ref=db.doc('votes/n_'+encodeURIComponent(name.toLowerCase()).replace(/[^a-z0-9]/g,'_'));
 const changed=(await ref.get()).exists;
-await ref.set({name,choice:pick});remember(name);$('msg').textContent=changed?'Choice updated for '+name+'.':'Thank you, '+name+'! Your choice has been saved.'}
+if(changed&&key(name)!==editing&&key(name)!==key(mine||'')){$('msg').textContent='May pick na si '+name+'. Gumamit ng ibang pangalan, o i-tap ang pangalan sa summary para palitan.';busy=false;check();return}
+await ref.set({name,choice:pick});editing='';remember(name);$('msg').textContent=changed?'Choice updated for '+name+'.':'Thank you, '+name+'! Your choice has been saved.'}
 catch(e){$('msg').textContent='Choice not saved. Check your internet connection.'}
 busy=false;check()};
 // PASTE YOUR SUPABASE DETAILS HERE
